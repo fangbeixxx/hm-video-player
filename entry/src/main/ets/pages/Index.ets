@@ -214,15 +214,18 @@ struct Index {
         .justifyContent(FlexAlign.Center)
       } else {
         List({ space: 8 }) {
-          ForEach(this.allVideos, (video: VideoItemObserved) => {
-            ListItem() {
-              VideoCard({
-                video: video,
-                showDate: true,
-                onClicked: (v: VideoItem) => this.goToPlayer(v)
-              })
-            }
-          }, (video: VideoItemObserved) => video.id)
+          Repeat<VideoItemObserved>(this.allVideos)
+            .each((item: RepeatItem<VideoItemObserved>) => {
+              ListItem() {
+                VideoCard({
+                  video: item.item,
+                  showDate: true,
+                  onClicked: (v: VideoItem) => this.goToPlayer(v)
+                })
+              }
+            })
+            .key((video: VideoItemObserved) => video.id)
+            .virtualScroll()
         }
         .padding({ left: 16, right: 16, top: 8, bottom: 16 })
         .scrollBar(BarState.Off)

@@ -117,23 +117,34 @@ export class MediaScanner {
       };
       const pixelMap: image.PixelMap = await asset.getThumbnail(size);
 
-      const packer = image.createImagePacker();
-      const packOpts: image.PackingOption = {
-        format: 'image/jpeg',
-        quality: 80
-      };
-      const arrayBuffer: ArrayBuffer = await packer.packing(pixelMap, packOpts);
-      pixelMap.release();
-      packer.release();
+      let arrayBuffer: ArrayBuffer;
+      try {
+        const packer: image.ImagePacker = image.createImagePacker();
+        try {
+          const packOpts: image.PackingOption = {
+            format: 'image/jpeg',
+            quality: 80
+          };
+          arrayBuffer = await packer.packing(pixelMap, packOpts);
+        } finally {
+          await packer.release();
+        }
+      } finally {
+        await pixelMap.release();
+      }
 
       // Save to cache directory
       const cacheDir = getContext(this).cacheDir;
       const thumbFileName = `thumb_${Date.now()}_${Math.floor(Math.random() * 10000)}.jpg`;
       const thumbPath = `${cacheDir}/${thumbFileName}`;
 
-      const file = fileIo.openSync(thumbPath, fileIo.OpenMode.CREATE | fileIo.OpenMode.WRITE_ONLY);
-      fileIo.writeSync(file.fd, arrayBuffer);
-      fileIo.closeSync(file);
+      const file: fileIo.File = await fileIo.open(thumbPath,
+        fileIo.OpenMode.CREATE | fileIo.OpenMode.WRITE_ONLY);
+      try {
+        await fileIo.write(file.fd, arrayBuffer);
+      } finally {
+        await fileIo.close(file);
+      }
 
       return thumbPath;
     } catch (e) {

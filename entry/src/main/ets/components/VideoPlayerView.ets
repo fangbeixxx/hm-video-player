@@ -450,7 +450,10 @@ export struct VideoPlayerView {
       if ((lowerPath.endsWith('.m3u') || lowerPath.endsWith('.m3u8')) &&
           !this.videoPath.startsWith('http://') && !this.videoPath.startsWith('https://')) {
         try {
-          const m3uContent: string = this.readTextFile(this.videoPath);
+          const m3uContent: string = await this.readTextFile(this.videoPath);
+          if (token !== this.pendingStartToken || this.nativeContext === undefined) {
+            return;
+          }
           const channels: IptvChannel[] = SourceParser.parseM3u(m3uContent, this.videoPath);
           if (channels.length > 0) {
             const firstUrl: string = channels[0].url;
@@ -466,6 +469,9 @@ export struct VideoPlayerView {
             }
           }
         } catch (e) {
+          if (token !== this.pendingStartToken || this.nativeContext === undefined) {
+            return;
+          }
           console.warn('[VideoPlayerView] M3U parse failed: ' + JSON.stringify(e));
         }
       }
@@ -663,21 +669,21 @@ export struct VideoPlayerView {
     }
   }
 
-  private readTextFile(path: string): string {
-    const file: fileIo.File = fileIo.openSync(path, fileIo.OpenMode.READ_ONLY);
+  private async readTextFile(path: string): Promise<string> {
+    const file: fileIo.File = await fileIo.open(path, fileIo.OpenMode.READ_ONLY);
     try {
-      const stat: fileIo.Stat = fileIo.statSync(path);
+      const stat: fileIo.Stat = await fileIo.stat(path);
       const size: number = Number(stat.size);
       if (size <= 0) {
         return '';
       }
       const buf: ArrayBuffer = new ArrayBuffer(size);
-      const read: number = fileIo.readSync(file.fd, buf);
+      const read: number = await fileIo.read(file.fd, buf);
       const bytes: Uint8Array = new Uint8Array(buf, 0, read);
       const decoder: util.TextDecoder = util.TextDecoder.create('utf-8', { fatal: false, ignoreBOM: false });
       return decoder.decode(bytes);
     } finally {
-      fileIo.closeSync(file);
+      await fileIo.close(file);
     }
   }
 
